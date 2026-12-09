@@ -45,13 +45,9 @@
                 <label class="form-label">Cliente</label>
                 <select name="cliente_id" class="form-select"><option value="0">Nenhum</option><?php foreach ($clientes as $cliente): ?><option value="<?= (int)$cliente['id'] ?>"><?= htmlspecialchars($cliente['nome']) ?></option><?php endforeach; ?></select>
             </div>
-            <div class="col-md-4">
-                <label class="form-label">Marca</label>
-                <select name="marca_id" class="form-select"><option value="0">Nenhuma</option><?php foreach ($marcas as $marca): ?><option value="<?= (int)$marca['id'] ?>"><?= htmlspecialchars($marca['numero_processo'] . ' - ' . $marca['titular']) ?></option><?php endforeach; ?></select>
-            </div>
-            <div class="col-md-4">
-                <label class="form-label">Patente</label>
-                <select name="patente_id" class="form-select"><option value="0">Nenhuma</option><?php foreach ($patentes as $patente): ?><option value="<?= (int)$patente['id'] ?>"><?= htmlspecialchars($patente['numero_processo'] . ' - ' . $patente['titular']) ?></option><?php endforeach; ?></select>
+            <div class="col-md-8">
+                <label class="form-label">Processo</label>
+                <select name="propriedade_intelectual_id" class="form-select"><option value="0">Nenhum</option><?php foreach ($processos as $processo): ?><option value="<?= (int)$processo['id'] ?>"><?= htmlspecialchars(ucfirst($processo['tipo']) . ' - ' . $processo['numero_processo'] . ' - ' . $processo['titular']) ?></option><?php endforeach; ?></select>
             </div>
             <div class="col-12 d-flex justify-content-end gap-2">
                 <a href="<?= URL_BASE ?>/documentos" class="btn btn-outline-secondary">Cancelar</a>

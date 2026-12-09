@@ -50,31 +50,18 @@ class DatabaseMigrator
 
         $connection->exec(
             "UPDATE prazos p
-             INNER JOIN marcas m ON p.marca_id = m.id
+             INNER JOIN propriedades_intelectuais pi ON p.propriedade_intelectual_id = pi.id
+             LEFT JOIN marcas m ON m.id = pi.id
              SET p.origem = 'ativo'
              WHERE p.status = 'pendente'
                AND p.observacoes IS NULL
                AND (
-                    (p.tipo = 'anuidade' AND p.data_vencimento = m.data_proxima_anuidade)
+                    (p.tipo = 'anuidade' AND p.data_vencimento = pi.data_proxima_anuidade)
                     OR (p.tipo = 'renovacao_marca' AND p.data_vencimento = m.data_renovacao)
                     OR (p.tipo = 'oposicao' AND p.data_vencimento = m.data_oposicao)
-                    OR (p.tipo = 'prorrogacao' AND p.data_vencimento = m.data_prorrogacao)
-                    OR (p.tipo = 'manifestacao' AND p.data_vencimento = m.data_manifestacao)
-                    OR (p.tipo = 'vencimento' AND p.data_vencimento = m.data_vencimento)
-               )"
-        );
-
-        $connection->exec(
-            "UPDATE prazos p
-             INNER JOIN patentes pat ON p.patente_id = pat.id
-             SET p.origem = 'ativo'
-             WHERE p.status = 'pendente'
-               AND p.observacoes IS NULL
-               AND (
-                    (p.tipo = 'anuidade' AND p.data_vencimento = pat.data_proxima_anuidade)
-                    OR (p.tipo = 'manifestacao' AND p.data_vencimento = pat.data_manifestacao)
-                    OR (p.tipo = 'prorrogacao' AND p.data_vencimento = pat.data_prorrogacao)
-                    OR (p.tipo = 'vencimento' AND p.data_vencimento = pat.data_vencimento)
+                    OR (p.tipo = 'prorrogacao' AND p.data_vencimento = pi.data_prorrogacao)
+                    OR (p.tipo = 'manifestacao' AND p.data_vencimento = pi.data_manifestacao)
+                    OR (p.tipo = 'vencimento' AND p.data_vencimento = pi.data_vencimento)
                )"
         );
     }

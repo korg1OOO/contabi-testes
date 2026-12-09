@@ -85,11 +85,13 @@ class PrazoController extends Controller
             return;
         }
 
-        if (!$this->ativoPermitido($data, $usuarioId)) {
+        $tipoAtivo = $this->tipoDoAtivoPermitido($data, $usuarioId);
+
+        if ($tipoAtivo === null) {
             $this->negarAcesso();
         }
 
-        if (!$this->tipoPrazoPermitido($data)) {
+        if (!$this->tipoPrazoPermitido($data, $tipoAtivo)) {
             $this->exibirFormularioCadastro($usuarioId, ['tipo' => self::ERRO_TIPO_PRAZO]);
             return;
         }
@@ -160,11 +162,13 @@ class PrazoController extends Controller
 
         $data['id'] = $id;
 
-        if (!$this->ativoPermitido($data, $usuarioId)) {
+        $tipoAtivo = $this->tipoDoAtivoPermitido($data, $usuarioId);
+
+        if ($tipoAtivo === null) {
             $this->negarAcesso();
         }
 
-        if (!$this->tipoPrazoPermitido($data)) {
+        if (!$this->tipoPrazoPermitido($data, $tipoAtivo)) {
             $this->exibirFormularioEdicao($prazoAtual, $usuarioId, ['tipo' => self::ERRO_TIPO_PRAZO]);
             return;
         }
@@ -224,13 +228,7 @@ class PrazoController extends Controller
 
     private function dadosFormulario(): array
     {
-        $ativo = explode(
-            ':',
-            trim($_POST['ativo'] ?? '')
-        );
-
-        $tipoAtivo = $ativo[0] ?? '';
-        $ativoId = (int) ($ativo[1] ?? 0);
+        $ativoId = (int) ($_POST['ativo'] ?? 0);
 
         $dataVencimentoBr = trim(
             $_POST['data_vencimento'] ?? ''
@@ -259,15 +257,8 @@ class PrazoController extends Controller
         $dataVencimento = $data->format('Y-m-d');
 
         return [
-            'marca_id' =>
-                $tipoAtivo === 'marca'
-                    ? $ativoId
-                    : null,
-
-            'patente_id' =>
-                $tipoAtivo === 'patente'
-                    ? $ativoId
-                    : null,
+            'propriedade_intelectual_id' =>
+                $ativoId,
 
             'tipo' =>
                 trim($_POST['tipo'] ?? 'outro'),
@@ -299,32 +290,23 @@ class PrazoController extends Controller
         ];
     }
 
-    private function ativoPermitido(
+    private function tipoDoAtivoPermitido(
         array $data,
         ?int $usuarioId
-    ): bool {
+    ): ?string {
         foreach (
             $this->repository->getAtivosDisponiveis($usuarioId)
             as $ativo
         ) {
             if (
-                $ativo['tipo'] === 'marca'
-                && (int) $ativo['id']
-                    === (int) $data['marca_id']
+                (int) $ativo['id']
+                === (int) $data['propriedade_intelectual_id']
             ) {
-                return true;
-            }
-
-            if (
-                $ativo['tipo'] === 'patente'
-                && (int) $ativo['id']
-                    === (int) $data['patente_id']
-            ) {
-                return true;
+                return $ativo['tipo'];
             }
         }
 
-        return false;
+        return null;
     }
 
     private function errosCamposObrigatorios(): array
@@ -366,7 +348,7 @@ class PrazoController extends Controller
         ]);
     }
 
-    private function tipoPrazoPermitido(array $data): bool
+    private function tipoPrazoPermitido(array $data, string $tipoAtivo): bool
     {
         $tiposMarca = [
             'anuidade',
@@ -385,14 +367,10 @@ class PrazoController extends Controller
             'outro'
         ];
 
-        if (!empty($data['marca_id'])) {
+        if ($tipoAtivo === 'marca') {
             return in_array($data['tipo'], $tiposMarca, true);
         }
 
-        if (!empty($data['patente_id'])) {
-            return in_array($data['tipo'], $tiposPatente, true);
-        }
-
-        return false;
+        return in_array($data['tipo'], $tiposPatente, true);
     }
 }

@@ -47,11 +47,9 @@ class ExclusaoDadosService
         $sql = 'SELECT DISTINCT d.caminho_arquivo arquivo
                 FROM documentos d
                 LEFT JOIN clientes c ON d.cliente_id = c.id
-                LEFT JOIN marcas m ON d.marca_id = m.id
-                LEFT JOIN patentes p ON d.patente_id = p.id
-                LEFT JOIN clientes cm ON m.cliente_id = cm.id
-                LEFT JOIN clientes cp ON p.cliente_id = cp.id
-                WHERE COALESCE(c.usuario_id, cm.usuario_id, cp.usuario_id, d.uploaded_by) = :usuario_id
+                LEFT JOIN propriedades_intelectuais pi ON d.propriedade_intelectual_id = pi.id
+                LEFT JOIN clientes cp ON pi.cliente_id = cp.id
+                WHERE COALESCE(c.usuario_id, cp.usuario_id, d.uploaded_by) = :usuario_id
                 UNION
                 SELECT CONCAT("public/assets/relatorios/", arquivo) FROM relatorios_automaticos WHERE usuario_id = :usuario_id';
         $stmt = $conn->prepare($sql);

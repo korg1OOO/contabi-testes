@@ -106,21 +106,12 @@
 
                             <?php
                             $selecionado =
-                                (
-                                    $ativo['tipo'] === 'marca'
-                                    && (int) $prazo['marca_id']
-                                        === (int) $ativo['id']
-                                )
-                                ||
-                                (
-                                    $ativo['tipo'] === 'patente'
-                                    && (int) $prazo['patente_id']
-                                        === (int) $ativo['id']
-                                );
+                                (int) $prazo['propriedade_intelectual_id']
+                                    === (int) $ativo['id'];
                             ?>
 
                             <option
-                                value="<?= htmlspecialchars($ativo['tipo']) ?>:<?= (int) $ativo['id'] ?>"
+                                value="<?= (int) $ativo['id'] ?>"
                                 data-tipo-ativo="<?= htmlspecialchars($ativo['tipo']) ?>"
                                 <?= $selecionado ? 'selected' : '' ?>
                             >

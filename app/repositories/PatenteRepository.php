@@ -7,6 +7,8 @@ use PDO;
 
 class PatenteRepository
 {
+    private const SELECT_PATENTE = 'SELECT pi.*, p.tipo_patente, p.inventores, p.resumo FROM patentes p INNER JOIN propriedades_intelectuais pi ON p.id = pi.id INNER JOIN clientes c ON pi.cliente_id = c.id';
+
     private PDO $conn;
 
     public function __construct()
@@ -16,13 +18,13 @@ class PatenteRepository
 
     public function getAll(?int $usuarioId = null): array
     {
-        $sql = 'SELECT p.* FROM patentes p INNER JOIN clientes c ON p.cliente_id = c.id WHERE 1=1';
+        $sql = self::SELECT_PATENTE . ' WHERE 1=1';
         $params = [];
         if ($usuarioId !== null) {
             $sql .= ' AND c.usuario_id = :usuario_id';
             $params['usuario_id'] = $usuarioId;
         }
-        $sql .= ' ORDER BY p.data_deposito DESC';
+        $sql .= ' ORDER BY pi.data_deposito DESC';
         $stmt = $this->conn->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll(PDO::FETCH_ASSOC);
@@ -30,13 +32,13 @@ class PatenteRepository
 
     public function getAllByCliente(int $clienteId, ?int $usuarioId = null): array
     {
-        $sql = 'SELECT p.* FROM patentes p INNER JOIN clientes c ON p.cliente_id = c.id WHERE p.cliente_id = :cliente_id';
+        $sql = self::SELECT_PATENTE . ' WHERE pi.cliente_id = :cliente_id';
         $params = ['cliente_id' => $clienteId];
         if ($usuarioId !== null) {
             $sql .= ' AND c.usuario_id = :usuario_id';
             $params['usuario_id'] = $usuarioId;
         }
-        $sql .= ' ORDER BY p.data_deposito DESC';
+        $sql .= ' ORDER BY pi.data_deposito DESC';
         $stmt = $this->conn->prepare($sql);
         $stmt->execute($params);
         return $stmt->fetchAll();
@@ -44,7 +46,7 @@ class PatenteRepository
 
     public function findById(int $id, ?int $usuarioId = null): array|false
     {
-        $sql = 'SELECT p.* FROM patentes p INNER JOIN clientes c ON p.cliente_id = c.id WHERE p.id = :id';
+        $sql = self::SELECT_PATENTE . ' WHERE p.id = :id';
         $params = ['id' => $id];
         if ($usuarioId !== null) {
             $sql .= ' AND c.usuario_id = :usuario_id';
@@ -57,38 +59,62 @@ class PatenteRepository
 
     public function save(array $data): int
     {
-        $sql = 'INSERT INTO patentes (cliente_id, numero_processo, titular, status, data_deposito, data_concessao, data_vencimento, tipo_patente, inventores, resumo, data_proxima_anuidade, data_manifestacao, data_prorrogacao, observacoes) VALUES (:cliente_id, :numero_processo, :titular, :status, :data_deposito, :data_concessao, :data_vencimento, :tipo_patente, :inventores, :resumo, :data_proxima_anuidade, :data_manifestacao, :data_prorrogacao, :observacoes)';
-        $stmt = $this->conn->prepare($sql);
-        $stmt->execute($data);
-        return (int)$this->conn->lastInsertId();
+        $transacaoPropria = !$this->conn->inTransaction();
+        if ($transacaoPropria) {
+            $this->conn->beginTransaction();
+        }
+        try {
+            $id = (new PropriedadeIntelectualRepository())->save($data);
+            $stmt = $this->conn->prepare('INSERT INTO patentes (id, tipo_patente, inventores, resumo) VALUES (:id, :tipo_patente, :inventores, :resumo)');
+            $stmt->execute($this->dadosEspecificos($data, $id));
+            if ($transacaoPropria) {
+                $this->conn->commit();
+            }
+            return $id;
+        } catch (\Throwable $e) {
+            if ($transacaoPropria && $this->conn->inTransaction()) {
+                $this->conn->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function update(array $data, ?int $usuarioId = null): bool
     {
-        $sql = 'UPDATE patentes p INNER JOIN clientes c ON p.cliente_id = c.id SET p.cliente_id = :cliente_id, p.numero_processo = :numero_processo, p.titular = :titular, p.status = :status, p.data_deposito = :data_deposito, p.data_concessao = :data_concessao, p.data_vencimento = :data_vencimento, p.tipo_patente = :tipo_patente, p.inventores = :inventores, p.resumo = :resumo, p.data_proxima_anuidade = :data_proxima_anuidade, p.data_manifestacao = :data_manifestacao, p.data_prorrogacao = :data_prorrogacao, p.observacoes = :observacoes WHERE p.id = :id';
-        if ($usuarioId !== null) {
-            $sql .= ' AND c.usuario_id = :usuario_id';
-            $data['usuario_id'] = $usuarioId;
+        if (!$this->findById((int)$data['id'], $usuarioId)) {
+            return false;
         }
-        $stmt = $this->conn->prepare($sql);
-        return $stmt->execute($data);
+        $transacaoPropria = !$this->conn->inTransaction();
+        if ($transacaoPropria) {
+            $this->conn->beginTransaction();
+        }
+        try {
+            (new PropriedadeIntelectualRepository())->update($data);
+            $stmt = $this->conn->prepare('UPDATE patentes SET tipo_patente = :tipo_patente, inventores = :inventores, resumo = :resumo WHERE id = :id');
+            $stmt->execute($this->dadosEspecificos($data, (int)$data['id']));
+            if ($transacaoPropria) {
+                $this->conn->commit();
+            }
+            return true;
+        } catch (\Throwable $e) {
+            if ($transacaoPropria && $this->conn->inTransaction()) {
+                $this->conn->rollBack();
+            }
+            throw $e;
+        }
     }
 
     public function delete(int $id, ?int $usuarioId = null): bool
     {
-        $sql = 'DELETE p FROM patentes p INNER JOIN clientes c ON p.cliente_id = c.id WHERE p.id = :id';
-        $params = ['id' => $id];
-        if ($usuarioId !== null) {
-            $sql .= ' AND c.usuario_id = :usuario_id';
-            $params['usuario_id'] = $usuarioId;
+        if (!$this->findById($id, $usuarioId)) {
+            return false;
         }
-        $stmt = $this->conn->prepare($sql);
-        return $stmt->execute($params);
+        return (new PropriedadeIntelectualRepository())->delete($id);
     }
 
     public function buscarPatentesSimilares(string $termo, ?string $tipoPatente = null, ?int $usuarioId = null, float $limite = 70): array
     {
-        $sql = 'SELECT p.*, c.nome AS nome_cliente FROM patentes p INNER JOIN clientes c ON p.cliente_id = c.id WHERE 1=1';
+        $sql = 'SELECT pi.*, p.tipo_patente, p.inventores, p.resumo, c.nome AS nome_cliente FROM patentes p INNER JOIN propriedades_intelectuais pi ON p.id = pi.id INNER JOIN clientes c ON pi.cliente_id = c.id WHERE 1=1';
         $params = [];
         if ($tipoPatente) {
             $sql .= ' AND p.tipo_patente = :tipo_patente';
@@ -119,13 +145,11 @@ class PatenteRepository
             return null;
         }
 
-        $sql = "SELECT p.*
-                FROM patentes p
-                INNER JOIN clientes c ON p.cliente_id = c.id
+        $sql = self::SELECT_PATENTE . "
                 WHERE c.usuario_id = :usuario_id
                   AND (
-                    p.numero_processo = :numero_processo
-                    OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(UPPER(p.numero_processo), 'BR', ''), ' ', ''), '.', ''), '-', ''), '/', ''), '\t', '') = :numero_normalizado
+                    pi.numero_processo = :numero_processo
+                    OR REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(REPLACE(UPPER(pi.numero_processo), 'BR', ''), ' ', ''), '.', ''), '-', ''), '/', ''), '\t', '') = :numero_normalizado
                   )
                 LIMIT 1";
         $stmt = $this->conn->prepare($sql);
@@ -139,7 +163,7 @@ class PatenteRepository
 
     public function processoExisteParaUsuario(string $numeroProcesso, int $usuarioId, ?int $ignorarId = null): bool
     {
-        $sql = 'SELECT 1 FROM patentes p INNER JOIN clientes c ON p.cliente_id = c.id WHERE p.numero_processo = :numero_processo AND c.usuario_id = :usuario_id';
+        $sql = 'SELECT 1 FROM patentes p INNER JOIN propriedades_intelectuais pi ON p.id = pi.id INNER JOIN clientes c ON pi.cliente_id = c.id WHERE pi.numero_processo = :numero_processo AND c.usuario_id = :usuario_id';
         $params = ['numero_processo' => $numeroProcesso, 'usuario_id' => $usuarioId];
         if ($ignorarId !== null) {
             $sql .= ' AND p.id <> :ignorar_id';
@@ -154,5 +178,15 @@ class PatenteRepository
     public function getConnection(): PDO
     {
         return $this->conn;
+    }
+
+    private function dadosEspecificos(array $data, int $id): array
+    {
+        return [
+            'id' => $id,
+            'tipo_patente' => $data['tipo_patente'] ?? null,
+            'inventores' => $data['inventores'] ?? null,
+            'resumo' => $data['resumo'] ?? null
+        ];
     }
 }

@@ -4,8 +4,7 @@ namespace app\controllers;
 use app\core\Controller;
 use app\repositories\ClienteRepository;
 use app\repositories\DocumentoRepository;
-use app\repositories\MarcaRepository;
-use app\repositories\PatenteRepository;
+use app\repositories\PropriedadeIntelectualRepository;
 use app\services\UploadService;
 
 class DocumentoController extends Controller
@@ -33,8 +32,7 @@ class DocumentoController extends Controller
         $usuarioId = $this->isAdmin() ? null : (int)$this->usuarioLogado()['id'];
         $this->view('documentos/documento_create', [
             'clientes' => (new ClienteRepository())->getClientes($usuarioId),
-            'marcas' => (new MarcaRepository())->getAll($usuarioId),
-            'patentes' => (new PatenteRepository())->getAll($usuarioId),
+            'processos' => (new PropriedadeIntelectualRepository())->getAll($usuarioId),
             'csrf_token' => $this->csrfToken()
         ]);
     }
@@ -61,19 +59,33 @@ class DocumentoController extends Controller
         );
     }
 
-    $marcaId = $this->idOuNull($_POST['marca_id'] ?? null);
-    $patenteId = $this->idOuNull($_POST['patente_id'] ?? null);
+    $propriedadeIntelectualId = $this->idOuNull($_POST['propriedade_intelectual_id'] ?? null);
     $clienteId = $this->idOuNull($_POST['cliente_id'] ?? null);
+    $tipo = $_POST['tipo'] ?? 'outro';
     $usuarioId = $this->isAdmin() ? null : (int)$this->usuarioLogado()['id'];
 
     if ($clienteId !== null && !(new ClienteRepository())->getClienteById($clienteId, $usuarioId)) {
         $this->negarAcesso();
     }
-    if ($marcaId !== null && !(new MarcaRepository())->findById($marcaId, $usuarioId)) {
-        $this->negarAcesso();
+
+    if ($propriedadeIntelectualId !== null) {
+        $propriedadeIntelectual = (new PropriedadeIntelectualRepository())->findById($propriedadeIntelectualId, $usuarioId);
+
+        if (!$propriedadeIntelectual) {
+            $this->negarAcesso();
+        }
+
+        if ($tipo === 'procuracao' && $clienteId === null) {
+            $clienteId = (int) $propriedadeIntelectual['cliente_id'];
+        }
     }
-    if ($patenteId !== null && !(new PatenteRepository())->findById($patenteId, $usuarioId)) {
-        $this->negarAcesso();
+
+    if ($tipo === 'procuracao' && $clienteId === null) {
+        $_SESSION['erro_documento'] = 'Selecione o cliente ao qual a procuração pertence.';
+
+        $this->redirect(
+            URL_BASE . '/documentos/cadastrar'
+        );
     }
 
     $nomeSalvo = null;
@@ -86,9 +98,7 @@ class DocumentoController extends Controller
         );
 
         $salvou = $this->repository->salvar([
-            'marca_id' => $marcaId,
-
-            'patente_id' => $patenteId,
+            'propriedade_intelectual_id' => $propriedadeIntelectualId,
 
             'cliente_id' => $clienteId,
 
@@ -99,7 +109,7 @@ class DocumentoController extends Controller
                 $nomeSalvo,
 
             'tipo' =>
-                $_POST['tipo'] ?? 'outro',
+                $tipo,
 
             'tamanho_bytes' =>
                 (int) $_FILES['arquivo']['size'],

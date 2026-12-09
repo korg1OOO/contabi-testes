@@ -299,7 +299,7 @@ class RpiImportacaoService
             foreach ($xml->despachos->despacho ?? [] as $despachoXml) {
                 $codigo = trim((string)$despachoXml['codigo']);
                 $descricao = trim((string)$despachoXml['nome']);
-                $dados = $this->dadosDespacho($numeroRevista, $dataPublicacao, $numeroProcesso, $codigo, $descricao, (int)$marca['id'], null);
+                $dados = $this->dadosDespacho($numeroRevista, $dataPublicacao, $numeroProcesso, $codigo, $descricao, (int)$marca['id']);
                 if ($this->despachoRepo->existe($dados)) {
                     $duplicados++;
                     continue;
@@ -380,8 +380,7 @@ class RpiImportacaoService
                     $numeroProcesso,
                     $codigo,
                     $descricao,
-                    (int)$marca['id'],
-                    null
+                    (int)$marca['id']
                 );
 
                 if ($this->despachoRepo->existe($dados)) {
@@ -479,7 +478,7 @@ class RpiImportacaoService
             }
             $codigo = trim((string)($xml->codigo ?? ''));
             $descricao = trim((string)($xml->comentario ?? $xml->titulo ?? ''));
-            $dados = $this->dadosDespacho($numeroRevista, $dataPublicacao, $numeroProcesso, $codigo, $descricao, null, (int)$patente['id']);
+            $dados = $this->dadosDespacho($numeroRevista, $dataPublicacao, $numeroProcesso, $codigo, $descricao, (int)$patente['id']);
             if ($this->despachoRepo->existe($dados)) {
                 $duplicados++;
                 continue;
@@ -577,7 +576,7 @@ class RpiImportacaoService
                     continue;
                 }
                 foreach ($processo->despachos->despacho ?? [] as $despachoXml) {
-                    $dados = $this->dadosDespacho($numeroRevista, $dataPublicacao, $numeroProcesso, trim((string)$despachoXml['codigo']), trim((string)$despachoXml['nome']), (int)$marca['id'], null);
+                    $dados = $this->dadosDespacho($numeroRevista, $dataPublicacao, $numeroProcesso, trim((string)$despachoXml['codigo']), trim((string)$despachoXml['nome']), (int)$marca['id']);
                     if ($this->despachoRepo->existe($dados)) {
                         $duplicados++;
                         continue;
@@ -636,7 +635,7 @@ class RpiImportacaoService
                 if (!$patente) {
                     continue;
                 }
-                $dados = $this->dadosDespacho($numeroRevista, $dataPublicacao, $numeroProcesso, trim((string)($despachoXml->codigo ?? '')), trim((string)($despachoXml->comentario ?? $despachoXml->titulo ?? '')), null, (int)$patente['id']);
+                $dados = $this->dadosDespacho($numeroRevista, $dataPublicacao, $numeroProcesso, trim((string)($despachoXml->codigo ?? '')), trim((string)($despachoXml->comentario ?? $despachoXml->titulo ?? '')), (int)$patente['id']);
                 if ($this->despachoRepo->existe($dados)) {
                     $duplicados++;
                     continue;
@@ -694,7 +693,7 @@ class RpiImportacaoService
             preg_match('/\(Cd\)\s*([^\r\n]+)/u', $bloco, $secaoMatch);
             $codigo = trim($codigoMatch[1] ?? '');
             $descricao = trim($descricaoMatch[1] ?? $secaoMatch[1] ?? 'Despacho publicado na RPI');
-            $dados = $this->dadosDespacho($numeroRevista, $dataPublicacao, $numeroProcesso, $codigo, $descricao, null, (int)$patente['id']);
+            $dados = $this->dadosDespacho($numeroRevista, $dataPublicacao, $numeroProcesso, $codigo, $descricao, (int)$patente['id']);
             if ($this->despachoRepo->existe($dados)) {
                 $duplicados++;
                 continue;
@@ -776,7 +775,6 @@ class RpiImportacaoService
                 $numeroProcesso,
                 $codigo,
                 $descricao ?: 'Despacho publicado na RPI',
-                null,
                 (int)$patente['id']
             );
 
@@ -827,7 +825,7 @@ class RpiImportacaoService
         return sprintf('%04d-%02d-%02d', $numeroAno, $numeroMes, $numeroDia);
     }
 
-    private function dadosDespacho(?string $numeroRevista, ?string $dataPublicacao, string $numeroProcesso, string $codigo, string $descricao, ?int $marcaId, ?int $patenteId): array
+    private function dadosDespacho(?string $numeroRevista, ?string $dataPublicacao, string $numeroProcesso, string $codigo, string $descricao, ?int $propriedadeIntelectualId): array
     {
         if (!$numeroRevista || !$dataPublicacao) {
             throw new RuntimeException('Não foi possível identificar o número ou a data da revista. Informe esses dados no formulário.');
@@ -838,8 +836,7 @@ class RpiImportacaoService
             'numero_processo' => $numeroProcesso,
             'codigo_despacho' => $codigo,
             'descricao' => $descricao,
-            'marca_id' => $marcaId,
-            'patente_id' => $patenteId,
+            'propriedade_intelectual_id' => $propriedadeIntelectualId,
             'processado' => 0
         ];
     }

@@ -15,13 +15,7 @@ class DespachoRpiRepository
 
     public function buscarCarteirasPorProcesso(string $numeroProcesso): array
     {
-        $numeroProcesso = preg_replace('/\D/', '', $numeroProcesso);
-        $sql = "SELECT c.usuario_id, m.id marca_id, NULL patente_id FROM marcas m INNER JOIN clientes c ON m.cliente_id = c.id WHERE REPLACE(REPLACE(REPLACE(m.numero_processo, '.', ''), '-', ''), '/', '') = :numero
-                UNION ALL
-                SELECT c.usuario_id, NULL marca_id, p.id patente_id FROM patentes p INNER JOIN clientes c ON p.cliente_id = c.id WHERE REPLACE(REPLACE(REPLACE(p.numero_processo, '.', ''), '-', ''), '/', '') = :numero";
-        $stmt = $this->conn->prepare($sql);
-        $stmt->execute(['numero' => $numeroProcesso]);
-        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+        return (new PropriedadeIntelectualRepository())->buscarCarteirasPorProcesso($numeroProcesso);
     }
 
     public function existe(array $dados): bool
@@ -38,8 +32,8 @@ class DespachoRpiRepository
     public function save(array $data): bool
     {
         $sql = "INSERT INTO despachos_rpi 
-                (numero_revista, data_publicacao, numero_processo, codigo_despacho, descricao, marca_id, patente_id, processado)
-                VALUES (:numero_revista, :data_publicacao, :numero_processo, :codigo_despacho, :descricao, :marca_id, :patente_id, :processado)";
+                (numero_revista, data_publicacao, numero_processo, codigo_despacho, descricao, propriedade_intelectual_id, processado)
+                VALUES (:numero_revista, :data_publicacao, :numero_processo, :codigo_despacho, :descricao, :propriedade_intelectual_id, :processado)";
 
         $stmt = $this->conn->prepare($sql);
         return $stmt->execute($data);
@@ -48,12 +42,11 @@ class DespachoRpiRepository
     public function getDespachosByUsuario(int $usuarioId): array
 {
     $sql = "SELECT d.*, 
-                   COALESCE(m.numero_processo, p.numero_processo) as numero_processo,
-                   COALESCE(m.titular, p.titular) as titular
+                   pi.numero_processo,
+                   pi.titular
             FROM despachos_rpi d
-            LEFT JOIN marcas m ON d.marca_id = m.id
-            LEFT JOIN patentes p ON d.patente_id = p.id
-            LEFT JOIN clientes c ON (m.cliente_id = c.id OR p.cliente_id = c.id)
+            INNER JOIN propriedades_intelectuais pi ON d.propriedade_intelectual_id = pi.id
+            INNER JOIN clientes c ON pi.cliente_id = c.id
             WHERE c.usuario_id = :usuarioId
             ORDER BY d.data_publicacao DESC, d.id DESC";
 
@@ -65,9 +58,8 @@ class DespachoRpiRepository
 public function marcarComoProcessadoDoUsuario(int $id, int $usuarioId): bool
 {
     $sql = "UPDATE despachos_rpi d
-            LEFT JOIN marcas m ON d.marca_id = m.id
-            LEFT JOIN patentes p ON d.patente_id = p.id
-            LEFT JOIN clientes c ON (m.cliente_id = c.id OR p.cliente_id = c.id)
+            INNER JOIN propriedades_intelectuais pi ON d.propriedade_intelectual_id = pi.id
+            INNER JOIN clientes c ON pi.cliente_id = c.id
             SET d.processado = 1
             WHERE d.id = :id AND c.usuario_id = :usuario_id";
     $stmt = $this->conn->prepare($sql);

@@ -76,7 +76,7 @@
                         </option>
 
                         <?php foreach ($ativos as $ativo): ?>
-                            <?php $valorAtivo = $ativo['tipo'] . ':' . (int) $ativo['id']; ?>
+                            <?php $valorAtivo = (string) (int) $ativo['id']; ?>
                             <option
                                 value="<?= htmlspecialchars($valorAtivo) ?>"
                                 data-tipo-ativo="<?= htmlspecialchars($ativo['tipo']) ?>"

@@ -40,7 +40,7 @@
                     <tr><td colspan="6" class="text-center text-muted py-4">Nenhum documento cadastrado.</td></tr>
                 <?php else: ?>
                     <?php foreach ($documentos as $documento): ?>
-                        <?php $vinculo = $documento['cliente_nome'] ?: ($documento['marca_processo'] ? 'Marca ' . $documento['marca_processo'] : ($documento['patente_processo'] ? 'Patente ' . $documento['patente_processo'] : 'Sem vínculo')); ?>
+                        <?php $vinculo = $documento['cliente_nome'] ?: ($documento['processo'] ? $documento['processo_tipo'] . ' ' . $documento['processo'] : 'Sem vínculo'); ?>
                         <tr>
                             <td><?= htmlspecialchars($documento['nome_arquivo']) ?></td>
                             <td><?= htmlspecialchars(ucfirst($documento['tipo'])) ?></td>

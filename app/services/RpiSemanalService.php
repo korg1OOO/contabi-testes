@@ -42,8 +42,7 @@ class RpiAutomacaoService
                             'numero_processo' => $despacho['numero_processo'],
                             'codigo_despacho' => $despacho['codigo_despacho'],
                             'descricao' => $despacho['descricao'],
-                            'marca_id' => $carteira['marca_id'],
-                            'patente_id' => $carteira['patente_id'],
+                            'propriedade_intelectual_id' => $carteira['propriedade_intelectual_id'],
                             'processado' => false
                         ];
                         if ($this->despachoRepo->existe($dados)) {

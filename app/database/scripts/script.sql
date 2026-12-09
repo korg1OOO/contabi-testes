@@ -42,64 +42,62 @@ CREATE TABLE IF NOT EXISTS clientes (
     INDEX idx_cpf_cnpj (cpf_cnpj)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE IF NOT EXISTS marcas (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    cliente_id INT NOT NULL,
-    numero_processo VARCHAR(30) NOT NULL,               
-    titular VARCHAR(200) NOT NULL,
-    classe_nice INT NOT NULL,                           
-    status VARCHAR(50) NOT NULL DEFAULT 'Em análise',   
-    data_deposito DATE NOT NULL,
-    data_concessao DATE NULL,
-    data_vencimento DATE NULL,                          
-    data_proxima_anuidade DATE NULL,
-    data_renovacao DATE NULL,
-    data_oposicao DATE NULL,
-    data_prorrogacao DATE NULL,
-    data_manifestacao DATE NULL,
-    apresentacao ENUM('Nominal', 'Figurativa', 'Mista', 'Tridimensional', 'Posicional', 'Outro') NULL,
-    observacoes TEXT NULL,
-    criado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    alterado TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_marcas_cliente 
-        FOREIGN KEY (cliente_id) REFERENCES clientes(id) 
-        ON DELETE CASCADE ON UPDATE CASCADE,
-    INDEX idx_numero_processo (numero_processo),
-    INDEX idx_cliente_id (cliente_id),
-    INDEX idx_classe_nice (classe_nice),
-    INDEX idx_status (status)
+CREATE TABLE IF NOT EXISTS classes_nice (
+    classe INT PRIMARY KEY,
+    descricao TEXT NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-CREATE TABLE IF NOT EXISTS patentes (
+CREATE TABLE IF NOT EXISTS propriedades_intelectuais (
     id INT AUTO_INCREMENT PRIMARY KEY,
     cliente_id INT NOT NULL,
     numero_processo VARCHAR(30) NOT NULL,
     titular VARCHAR(200) NOT NULL,
-    status VARCHAR(50) NOT NULL DEFAULT 'Depositada',
+    status VARCHAR(50) NOT NULL,
     data_deposito DATE NOT NULL,
     data_concessao DATE NULL,
     data_vencimento DATE NULL,
-    tipo_patente ENUM('Patente de Invenção', 'Modelo de Utilidade', 'Desenho Industrial', 'Outro') NULL,
-    inventores TEXT NULL,
-    resumo TEXT NULL,
     data_proxima_anuidade DATE NULL,
-    data_manifestacao DATE NULL,
     data_prorrogacao DATE NULL,
+    data_manifestacao DATE NULL,
     observacoes TEXT NULL,
     criado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     alterado TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_patentes_cliente 
-        FOREIGN KEY (cliente_id) REFERENCES clientes(id) 
+    CONSTRAINT fk_propriedades_intelectuais_cliente
+        FOREIGN KEY (cliente_id) REFERENCES clientes(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
     INDEX idx_numero_processo (numero_processo),
     INDEX idx_cliente_id (cliente_id),
     INDEX idx_status (status)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS marcas (
+    id INT PRIMARY KEY,
+    classe_nice INT NOT NULL,
+    data_renovacao DATE NULL,
+    data_oposicao DATE NULL,
+    apresentacao ENUM('Nominal', 'Figurativa', 'Mista', 'Tridimensional', 'Posicional', 'Outro') NULL,
+    CONSTRAINT fk_marcas_propriedade_intelectual
+        FOREIGN KEY (id) REFERENCES propriedades_intelectuais(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_marcas_classe_nice
+        FOREIGN KEY (classe_nice) REFERENCES classes_nice(classe)
+        ON UPDATE CASCADE,
+    INDEX idx_classe_nice (classe_nice)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS patentes (
+    id INT PRIMARY KEY,
+    tipo_patente ENUM('Patente de Invenção', 'Modelo de Utilidade', 'Desenho Industrial', 'Outro') NULL,
+    inventores TEXT NULL,
+    resumo TEXT NULL,
+    CONSTRAINT fk_patentes_propriedade_intelectual
+        FOREIGN KEY (id) REFERENCES propriedades_intelectuais(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS prazos (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    marca_id INT NULL,
-    patente_id INT NULL,
+    propriedade_intelectual_id INT NOT NULL,
     tipo ENUM('anuidade', 'renovacao_marca', 'oposicao', 'prorrogacao', 'manifestacao', 'vencimento', 'outro') NOT NULL,
     data_vencimento DATE NOT NULL,
     data_alerta_30 DATE NULL,
@@ -111,39 +109,36 @@ CREATE TABLE IF NOT EXISTS prazos (
     observacoes TEXT NULL,
     criado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     alterado TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_prazos_marca 
-        FOREIGN KEY (marca_id) REFERENCES marcas(id) 
-        ON DELETE CASCADE ON UPDATE CASCADE,
-    CONSTRAINT fk_prazos_patente 
-        FOREIGN KEY (patente_id) REFERENCES patentes(id) 
+    CONSTRAINT fk_prazos_propriedade_intelectual
+        FOREIGN KEY (propriedade_intelectual_id) REFERENCES propriedades_intelectuais(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
     INDEX idx_data_vencimento (data_vencimento),
     INDEX idx_status (status),
-    INDEX idx_marca_id (marca_id),
-    INDEX idx_patente_id (patente_id)
+    INDEX idx_propriedade_intelectual_id (propriedade_intelectual_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE IF NOT EXISTS despachos_rpi (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    numero_revista VARCHAR(20) NOT NULL,           
+    numero_revista VARCHAR(20) NOT NULL,
     data_publicacao DATE NOT NULL,
-    numero_processo VARCHAR(30) NOT NULL,          
+    numero_processo VARCHAR(30) NOT NULL,
     codigo_despacho VARCHAR(20) NULL,
     descricao TEXT NULL,
     link TEXT NULL,
-    marca_id INT NULL,                             
-    patente_id INT NULL,
+    propriedade_intelectual_id INT NULL,
+    prazo_id INT NULL,
     processado BOOLEAN NOT NULL DEFAULT FALSE,
     criado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     INDEX idx_numero_processo (numero_processo),
     INDEX idx_numero_revista (numero_revista),
     INDEX idx_data_publicacao (data_publicacao),
     UNIQUE KEY uk_despacho_rpi (numero_revista, numero_processo, codigo_despacho),
-    CONSTRAINT fk_despachos_marca 
-        FOREIGN KEY (marca_id) REFERENCES marcas(id) 
+    UNIQUE KEY uk_despacho_prazo (prazo_id),
+    CONSTRAINT fk_despachos_propriedade_intelectual
+        FOREIGN KEY (propriedade_intelectual_id) REFERENCES propriedades_intelectuais(id)
         ON DELETE SET NULL ON UPDATE CASCADE,
-    CONSTRAINT fk_despachos_patente 
-        FOREIGN KEY (patente_id) REFERENCES patentes(id) 
+    CONSTRAINT fk_despachos_prazo
+        FOREIGN KEY (prazo_id) REFERENCES prazos(id)
         ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
@@ -166,8 +161,7 @@ CREATE TABLE IF NOT EXISTS notificacoes (
 
 CREATE TABLE IF NOT EXISTS documentos (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    marca_id INT NULL,
-    patente_id INT NULL,
+    propriedade_intelectual_id INT NULL,
     cliente_id INT NULL,
     nome_arquivo VARCHAR(255) NOT NULL,
     caminho_arquivo VARCHAR(500) NOT NULL,
@@ -176,8 +170,7 @@ CREATE TABLE IF NOT EXISTS documentos (
     uploaded_by INT NULL,
     criado TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     alterado TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT fk_documentos_marca FOREIGN KEY (marca_id) REFERENCES marcas(id) ON DELETE CASCADE,
-    CONSTRAINT fk_documentos_patente FOREIGN KEY (patente_id) REFERENCES patentes(id) ON DELETE CASCADE,
+    CONSTRAINT fk_documentos_propriedade_intelectual FOREIGN KEY (propriedade_intelectual_id) REFERENCES propriedades_intelectuais(id) ON DELETE CASCADE,
     CONSTRAINT fk_documentos_cliente FOREIGN KEY (cliente_id) REFERENCES clientes(id) ON DELETE CASCADE,
     CONSTRAINT fk_documentos_usuario FOREIGN KEY (uploaded_by) REFERENCES usuarios(id) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -214,13 +207,11 @@ CREATE TABLE IF NOT EXISTS marcas_inpi (
     INDEX idx_marcas_inpi_classe (classe_nice),
     INDEX idx_marcas_inpi_nome (nome_normalizado),
     INDEX idx_marcas_inpi_fonetica (chave_fonetica),
-    INDEX idx_marcas_inpi_revista (numero_revista)
+    INDEX idx_marcas_inpi_revista (numero_revista),
+    CONSTRAINT fk_marcas_inpi_classe_nice
+        FOREIGN KEY (classe_nice) REFERENCES classes_nice(classe)
+        ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
-
-CREATE TABLE IF NOT EXISTS classes_nice (
-    classe INT PRIMARY KEY,
-    descricao TEXT NOT NULL
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 /*Administrador (senha: Admin@123)*/
 INSERT IGNORE INTO usuarios (nome, cpf, email, telefone, senha, perfil, ativo) VALUES

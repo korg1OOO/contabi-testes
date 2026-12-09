@@ -32,13 +32,15 @@ class RelatorioRepository
                 FROM (
                     SELECT c.usuario_id, c.id AS cliente_id
                     FROM marcas m
-                    INNER JOIN clientes c ON m.cliente_id = c.id
-                    WHERE m.status IN ('Em análise', 'Concedida')
+                    INNER JOIN propriedades_intelectuais pi ON m.id = pi.id
+                    INNER JOIN clientes c ON pi.cliente_id = c.id
+                    WHERE pi.status IN ('Em análise', 'Concedida')
                     UNION ALL
                     SELECT c.usuario_id, c.id AS cliente_id
                     FROM patentes p
-                    INNER JOIN clientes c ON p.cliente_id = c.id
-                    WHERE p.status IN ('Depositada', 'Em exame', 'Concedida')
+                    INNER JOIN propriedades_intelectuais pi ON p.id = pi.id
+                    INNER JOIN clientes c ON pi.cliente_id = c.id
+                    WHERE pi.status IN ('Depositada', 'Em exame', 'Concedida')
                 ) processos_ativos
                 WHERE 1 = 1";
         $params = [];
@@ -61,8 +63,8 @@ class RelatorioRepository
 
     private function marcasPorCliente(?int $usuarioId, array $filtros): array
     {
-        $sql = "SELECT c.nome AS cliente, c.cpf_cnpj AS documento, m.numero_processo AS processo, m.titular AS titular, m.classe_nice AS classe, m.status AS status, DATE_FORMAT(m.data_deposito, '%d/%m/%Y') AS deposito FROM marcas m INNER JOIN clientes c ON m.cliente_id = c.id WHERE 1=1";
-        $dados = $this->executar($sql, $usuarioId, $filtros, 'm.data_deposito');
+        $sql = "SELECT c.nome AS cliente, c.cpf_cnpj AS documento, pi.numero_processo AS processo, pi.titular AS titular, m.classe_nice AS classe, pi.status AS status, DATE_FORMAT(pi.data_deposito, '%d/%m/%Y') AS deposito FROM marcas m INNER JOIN propriedades_intelectuais pi ON m.id = pi.id INNER JOIN clientes c ON pi.cliente_id = c.id WHERE 1=1";
+        $dados = $this->executar($sql, $usuarioId, $filtros, 'pi.data_deposito');
 
         return $this->formatarColunas($dados, [
             'cliente' => 'Cliente',
@@ -77,8 +79,8 @@ class RelatorioRepository
 
     private function patentesPorCliente(?int $usuarioId, array $filtros): array
     {
-        $sql = "SELECT c.nome AS cliente, c.cpf_cnpj AS documento, p.numero_processo AS processo, p.titular AS titular, p.tipo_patente AS tipo, p.status AS status, DATE_FORMAT(p.data_deposito, '%d/%m/%Y') AS deposito FROM patentes p INNER JOIN clientes c ON p.cliente_id = c.id WHERE 1=1";
-        $dados = $this->executar($sql, $usuarioId, $filtros, 'p.data_deposito');
+        $sql = "SELECT c.nome AS cliente, c.cpf_cnpj AS documento, pi.numero_processo AS processo, pi.titular AS titular, p.tipo_patente AS tipo, pi.status AS status, DATE_FORMAT(pi.data_deposito, '%d/%m/%Y') AS deposito FROM patentes p INNER JOIN propriedades_intelectuais pi ON p.id = pi.id INNER JOIN clientes c ON pi.cliente_id = c.id WHERE 1=1";
+        $dados = $this->executar($sql, $usuarioId, $filtros, 'pi.data_deposito');
 
         return $this->formatarColunas($dados, [
             'cliente' => 'Cliente',
@@ -93,7 +95,7 @@ class RelatorioRepository
 
     private function vencimentos(?int $usuarioId, array $filtros): array
     {
-        $sql = "SELECT c.nome AS cliente, COALESCE(m.numero_processo, pat.numero_processo) AS processo, CASE WHEN p.marca_id IS NOT NULL THEN 'Marca' ELSE 'Patente' END AS ativo, REPLACE(p.tipo, '_', ' ') AS tipo, DATE_FORMAT(p.data_vencimento, '%d/%m/%Y') AS vencimento, p.status AS status FROM prazos p LEFT JOIN marcas m ON p.marca_id = m.id LEFT JOIN patentes pat ON p.patente_id = pat.id LEFT JOIN clientes c ON (m.cliente_id = c.id OR pat.cliente_id = c.id) WHERE 1=1";
+        $sql = "SELECT c.nome AS cliente, pi.numero_processo AS processo, CASE WHEN m.id IS NOT NULL THEN 'Marca' ELSE 'Patente' END AS ativo, REPLACE(p.tipo, '_', ' ') AS tipo, DATE_FORMAT(p.data_vencimento, '%d/%m/%Y') AS vencimento, p.status AS status FROM prazos p INNER JOIN propriedades_intelectuais pi ON p.propriedade_intelectual_id = pi.id INNER JOIN clientes c ON pi.cliente_id = c.id LEFT JOIN marcas m ON m.id = pi.id WHERE 1=1";
         $dados = $this->executar($sql, $usuarioId, $filtros, 'p.data_vencimento');
 
         return $this->formatarColunas($dados, [
@@ -109,13 +111,10 @@ class RelatorioRepository
     private function situacaoProcessos(?int $usuarioId, array $filtros): array
     {
         $sql = "SELECT * FROM (
-                    SELECT c.usuario_id, c.id AS cliente_id, c.nome AS cliente, 'Marca' AS tipo, m.numero_processo AS processo, m.titular AS titular, m.status AS status, m.data_deposito AS data_filtro
-                    FROM marcas m
-                    INNER JOIN clientes c ON m.cliente_id = c.id
-                    UNION ALL
-                    SELECT c.usuario_id, c.id AS cliente_id, c.nome AS cliente, 'Patente' AS tipo, p.numero_processo AS processo, p.titular AS titular, p.status AS status, p.data_deposito AS data_filtro
-                    FROM patentes p
-                    INNER JOIN clientes c ON p.cliente_id = c.id
+                    SELECT c.usuario_id, c.id AS cliente_id, c.nome AS cliente, CASE WHEN m.id IS NOT NULL THEN 'Marca' ELSE 'Patente' END AS tipo, pi.numero_processo AS processo, pi.titular AS titular, pi.status AS status, pi.data_deposito AS data_filtro
+                    FROM propriedades_intelectuais pi
+                    INNER JOIN clientes c ON pi.cliente_id = c.id
+                    LEFT JOIN marcas m ON m.id = pi.id
                 ) AS dados
                 WHERE 1=1";
         $params = [];

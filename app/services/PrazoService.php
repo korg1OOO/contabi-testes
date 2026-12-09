@@ -16,7 +16,7 @@ class PrazoService
 
     public function syncPrazosFromMarca(array $marca): void
     {
-        $this->sincronizarDatasDoAtivo('marca', (int) $marca['id'], [
+        $this->sincronizarDatasDoAtivo((int) $marca['id'], [
             'anuidade' => $marca['data_proxima_anuidade'] ?? null,
             'renovacao_marca' => $marca['data_renovacao'] ?? null,
             'oposicao' => $marca['data_oposicao'] ?? null,
@@ -28,7 +28,7 @@ class PrazoService
 
     public function syncPrazosFromPatente(array $patente): void
     {
-        $this->sincronizarDatasDoAtivo('patente', (int) $patente['id'], [
+        $this->sincronizarDatasDoAtivo((int) $patente['id'], [
             'anuidade' => $patente['data_proxima_anuidade'] ?? null,
             'manifestacao' => $patente['data_manifestacao'] ?? null,
             'prorrogacao' => $patente['data_prorrogacao'] ?? null,
@@ -37,14 +37,12 @@ class PrazoService
     }
 
     private function sincronizarDatasDoAtivo(
-        string $tipoAtivo,
-        int $ativoId,
+        int $propriedadeIntelectualId,
         array $prazos
     ): void {
         foreach ($prazos as $tipoPrazo => $dataVencimento) {
             $this->repository->sincronizarPrazoAtivo(
-                $tipoAtivo,
-                $ativoId,
+                $propriedadeIntelectualId,
                 $tipoPrazo,
                 $dataVencimento
             );

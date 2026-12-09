@@ -4,37 +4,38 @@ namespace app\models;
 
 class Cliente
 {
-    private int $idCliente;
-    private int $usuarioIdUsuario;
-    private string $nomeCliente;
-    private string $tipoPessoaCliente;
-    private string $documentoIdentificadorCliente;
-    private string $procuracaoAnexaCliente;
+    private int $id;
+    private int $usuarioId;
+    private string $nome;
+    private string $tipoPessoa;
+    private string $cpfCnpj;
+    private ?string $email = null;
+    private ?string $telefone = null;
+    private ?string $endereco = null;
+    private ?string $observacoes = null;
 
-    public function __construct(int $idCliente, int $usuarioIdUsuario, string $nomeCliente, string $tipoPessoaCliente, string $documentoIdentificadorCliente, string $procuracaoAnexaCliente)
+    public function getId(): int { return $this->id; }
+    public function getUsuarioId(): int { return $this->usuarioId; }
+    public function getNome(): string { return $this->nome; }
+    public function getTipoPessoa(): string { return $this->tipoPessoa; }
+    public function getCpfCnpj(): string { return $this->cpfCnpj; }
+    public function getEmail(): ?string { return $this->email; }
+    public function getTelefone(): ?string { return $this->telefone; }
+    public function getEndereco(): ?string { return $this->endereco; }
+    public function getObservacoes(): ?string { return $this->observacoes; }
+
+    public static function fromArray(array $data): self
     {
-        $this->idCliente                      = $idCliente;
-        $this->usuarioIdUsuario               = $usuarioIdUsuario;
-        $this->nomeCliente                    = $nomeCliente;
-        $this->tipoPessoaCliente              = $tipoPessoaCliente;
-        $this->documentoIdentificadorCliente  = $documentoIdentificadorCliente;
-        $this->procuracaoAnexaCliente         = $procuracaoAnexaCliente;
-    }
-
-    public function getIdCliente(): int { return $this->idCliente; }
-    public function getUsuarioIdUsuario(): int { return $this->usuarioIdUsuario; }
-    public function getNomeCliente(): string { return $this->nomeCliente; }
-    public function getTipoPessoaCliente(): string { return $this->tipoPessoaCliente; }
-    public function getDocumentoIdentificadorCliente(): string { return $this->documentoIdentificadorCliente; }
-    public function getProcuracaoAnexaCliente(): string { return $this->procuracaoAnexaCliente; }
-
-    public function setNomeCliente(string $v): self { $this->nomeCliente = $v; return $this; }
-    public function setTipoPessoaCliente(string $v): self { $this->tipoPessoaCliente = $v; return $this; }
-    public function setDocumentoIdentificadorCliente(string $v): self { $this->documentoIdentificadorCliente = $v; return $this; }
-    public function setProcuracaoAnexaCliente(string $v): self { $this->procuracaoAnexaCliente = $v; return $this; }
-
-    public static function arrayParaObjeto(array $d): self
-    {
-        return new self($d['idCliente'], $d['Usuario_idUsuario'], $d['nomeCliente'], $d['tipoPessoaCliente'], $d['documentoIdentificadorCliente'], $d['procuracaoAnexaCliente']);
+        $cliente = new self();
+        $cliente->id = (int) $data['id'];
+        $cliente->usuarioId = (int) $data['usuario_id'];
+        $cliente->nome = $data['nome'];
+        $cliente->tipoPessoa = $data['tipo_pessoa'];
+        $cliente->cpfCnpj = $data['cpf_cnpj'];
+        $cliente->email = $data['email'] ?? null;
+        $cliente->telefone = $data['telefone'] ?? null;
+        $cliente->endereco = $data['endereco'] ?? null;
+        $cliente->observacoes = $data['observacoes'] ?? null;
+        return $cliente;
     }
 }
